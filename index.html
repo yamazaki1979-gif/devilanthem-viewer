@@ -368,10 +368,13 @@ document.getElementById('demoBtn').addEventListener('click',showDemo);
 
 function startLoad(ENCKEY){
   function fetchPart(p, tries){
-    return fetch(p,{cache:'no-store'}).then(function(r){
+    var ctrl=new AbortController();
+    var tm=setTimeout(function(){ctrl.abort();},150000);
+    return fetch(p+'?r='+tries,{cache:'no-store',signal:ctrl.signal}).then(function(r){
       if(!r.ok)throw new Error('HTTP '+r.status+' '+p);
       return r.arrayBuffer().then(function(b){return decShield(ENCKEY,b);});
-    }).catch(function(e){
+    }).then(function(b){clearTimeout(tm);return b;}).catch(function(e){
+      clearTimeout(tm);
       if(tries>0)return fetchPart(p,tries-1);
       throw e;
     });
@@ -382,7 +385,7 @@ function startLoad(ENCKEY){
     var got=0,total=meta.parts.length;
     setMeta('モデル取得中… 0/'+total);
     return Promise.all(meta.parts.map(function(p,idx){
-      return fetchPart(p,2).then(function(buf){
+      return fetchPart(p,3).then(function(buf){
         got++;setMeta('モデル取得中… '+got+'/'+total);
         return {idx:idx,buf:buf};
       });
@@ -400,6 +403,7 @@ function startLoad(ENCKEY){
       setMeta('モデル解析中… '+(len/1e6).toFixed(1)+'MB');
       new THREE.GLTFLoader().parse(all.buffer,'',function(g){
         g.scene.userData.keepTransform=true;
+        try{instanceRepeats(g.scene);}catch(e){}
         addLoaded(g.scene, meta.name||'model');
         fetch('scene_extra.json').then(function(r){return r.json();})
           .then(function(x){applyBlenderScene(g.scene,x);})
@@ -414,6 +418,29 @@ function startLoad(ENCKEY){
 }
 window.startLoad=startLoad;
 
+function instanceRepeats(root){
+  root.updateMatrixWorld(true);
+  var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+  var groups={},m4=new THREE.Matrix4();
+  root.traverse(function(o){
+    if(!o.isMesh||!o.geometry||!o.material||Array.isArray(o.material))return;
+    var k=o.geometry.uuid+'|'+o.material.uuid;
+    (groups[k]=groups[k]||[]).push(o);
+  });
+  Object.keys(groups).forEach(function(k){
+    var a=groups[k];if(a.length<12)return;
+    var im=new THREE.InstancedMesh(a[0].geometry,a[0].material,a.length);
+    im.name='INST_'+a[0].name;
+    for(var i=0;i<a.length;i++){m4.multiplyMatrices(inv,a[i].matrixWorld);im.setMatrixAt(i,m4);}
+    im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;
+    for(var j=0;j<a.length;j++){
+      var p=a[j].parent;if(!p)continue;
+      p.remove(a[j]);
+      if(p!==root&&p.children.length===0&&p.parent)p.parent.remove(p);
+    }
+    root.add(im);
+  });
+}
 function addLoaded(obj,name){
   if(loaded)scene.remove(loaded);
   demo.visible=false;
@@ -471,13 +498,14 @@ window.addEventListener('drop',function(e){
   if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);
 });
 
-var blenderCams=null;
+var blenderCams=null,barsTex=null,barsPeriod=10;
 function applyBlenderScene(root,x){
   if(THREE.RectAreaLightUniformsLib){try{THREE.RectAreaLightUniformsLib.init();}catch(e){}}
   scene.children.slice().forEach(function(o){
     if(o.isHemisphereLight||o.isDirectionalLight)scene.remove(o);
   });
   scene.add(new THREE.AmbientLight(0x8f949b,0.75));
+  scene.add(new THREE.HemisphereLight(0x23272d,0xdfe3e6,1.6));
   var wc=(x.world&&x.world.color)||[0.01,0.01,0.012];
   scene.background=new THREE.Color(wc[0],wc[1],wc[2]);
   scene.fog=null;
@@ -514,6 +542,7 @@ function applyBlenderScene(root,x){
     if(!o.isMesh||!o.material)return;
     var arr=Array.isArray(o.material)?o.material:[o.material];
     arr.forEach(function(m){
+      if(m.metalness>0.2)m.metalness=0.2;
       var info=mats[m.name];
       if(info&&m.emissive){
         m.emissive.setRGB(info.emission_color[0],info.emission_color[1],info.emission_color[2]);
@@ -523,10 +552,22 @@ function applyBlenderScene(root,x){
       }
     });
   });
+  if(x.bars&&x.bars.display){
+    var bn=x.bars.display.length,bd=new Uint8Array(bn*4);
+    for(var bi=0;bi<bn;bi++){bd[bi*4]=x.bars.display[bi][0];bd[bi*4+1]=x.bars.display[bi][1];bd[bi*4+2]=x.bars.display[bi][2];bd[bi*4+3]=255;}
+    barsTex=new THREE.DataTexture(bd,bn,1,THREE.RGBAFormat);
+    barsTex.magFilter=barsTex.minFilter=THREE.NearestFilter;barsTex.generateMipmaps=false;
+    barsTex.wrapS=THREE.RepeatWrapping;barsTex.wrapT=THREE.ClampToEdgeWrapping;
+    barsTex.encoding=THREE.sRGBEncoding;barsTex.needsUpdate=true;
+    barsPeriod=x.bars.period||10;
+    var bmat=new THREE.MeshBasicMaterial({map:barsTex,toneMapped:false,side:THREE.DoubleSide});
+    bmat.name='YBJ_BARS_LIVE';
+    root.traverse(function(o){if(o.isMesh&&o.material&&o.material.name===x.bars.material)o.material=bmat;});
+  }
   blenderCams=x.cameras||null;
-  var order=['CAM_01_Arena_Center','CAM_03_Stage_Front','CAM_02_Stand_Center','CAM_04_Overview_Cutaway','CAM_07_FOH_Context'];
+  var order=['CAM_28_Area_Walkthrough','CAM_03_Stage_Front','CAM_02_Stand_Center','CAM_11_Interior_Hero','CAM_24_Central_LED_SUB'];
   var btns=document.querySelectorAll('.viewbtn');
-  var labels=['アリーナ','舞台前','スタンド','俯瞰','FOH'];
+  var labels=['アリーナ','舞台前','スタンド','全景','中央LED'];
   Array.prototype.forEach.call(btns,function(b,i){
     var cn=order[i];
     if(!cn||!blenderCams[cn])return;
@@ -569,6 +610,7 @@ var clock=new THREE.Clock();
     if(o.material&&o.material.emissive&&o.material.emissiveIntensity)
       o.material.emissiveIntensity=0.75+0.25*Math.sin(t*1.3);
   });
+  if(barsTex)barsTex.offset.x=(t/barsPeriod)%1;
   renderer.render(scene,camera);
 })();
 window.DBG={scene:scene,camera:camera,controls:controls,renderer:renderer,
