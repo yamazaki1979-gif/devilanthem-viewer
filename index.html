@@ -40,7 +40,7 @@ input[type=file]{display:none}
 
 <div id="app"></div>
 <div class="bar" id="top">
-  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v04(12/09)より変換｜YBJ Stage Viewer</small></span>
+  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v05(12/09)より変換｜YBJ Stage Viewer</small></span>
   <label class="chip" for="file">図面3Dを開く (glb/obj/stl)</label>
   <input type="file" id="file" accept=".glb,.gltf,.obj,.stl">
   <span class="chip" id="demoBtn" style="display:none">デモ会場に戻す</span>
@@ -51,6 +51,7 @@ input[type=file]{display:none}
   <span class="chip viewbtn" data-v="kami">上手</span>
   <span class="chip viewbtn" data-v="shimo">下手</span>
   <span class="chip viewbtn" data-v="stage">舞台から客席</span>
+  <span class="chip viewbtn" data-v="foh">後方席</span>
   <span class="chip" id="wire">ワイヤー</span>
   <span class="chip on" id="grid">グリッド900</span>
   <span class="chip" id="fs">全画面</span>
@@ -565,9 +566,9 @@ function applyBlenderScene(root,x){
     root.traverse(function(o){if(o.isMesh&&o.material&&o.material.name===x.bars.material)o.material=bmat;});
   }
   blenderCams=x.cameras||null;
-  var order=['CAM_28_Area_Walkthrough','CAM_03_Stage_Front','CAM_02_Stand_Center','CAM_11_Interior_Hero','CAM_24_Central_LED_SUB'];
+  var order=['CAM_28_Area_Walkthrough','CAM_03_Stage_Front','CAM_02_Stand_Center','CAM_11_Interior_Hero','CAM_24_Central_LED_SUB','CAM_32_Rear_Seating_Front'];
   var btns=document.querySelectorAll('.viewbtn');
-  var labels=['アリーナ','舞台前','スタンド','全景','中央LED'];
+  var labels=['アリーナ','舞台前','スタンド','全景','中央LED','後方席'];
   Array.prototype.forEach.call(btns,function(b,i){
     var cn=order[i];
     if(!cn||!blenderCams[cn])return;
