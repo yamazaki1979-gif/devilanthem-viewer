@@ -40,7 +40,7 @@ input[type=file]{display:none}
 
 <div id="app"></div>
 <div class="bar" id="top">
-  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v06(12/15)より変換｜YBJ Stage Viewer</small></span>
+  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v07(12/15)より変換｜YBJ Stage Viewer</small></span>
   <label class="chip" for="file">図面3Dを開く (glb/obj/stl)</label>
   <input type="file" id="file" accept=".glb,.gltf,.obj,.stl">
   <span class="chip" id="demoBtn" style="display:none">デモ会場に戻す</span>
@@ -566,7 +566,7 @@ function applyBlenderScene(root,x){
     root.traverse(function(o){if(o.isMesh&&o.material&&o.material.name===x.bars.material)o.material=bmat;});
   }
   blenderCams=x.cameras||null;
-  var order=['CAM_28_Area_Walkthrough','04_Stage','CAM_02_Stand_Center','CAM_11_Interior_Hero','07_Center','CAM_32_Rear_Seating_Front'];
+  var order=['CAM_28_Area_Walkthrough','04_Stage','CAM_02_Stand_Center','CAM_11_Interior_Hero','V07_10_Hero','CAM_32_Rear_Seating_Front'];
   var btns=document.querySelectorAll('.viewbtn');
   var labels=['アリーナ','舞台前','スタンド','全景','中央LED','後方席'];
   Array.prototype.forEach.call(btns,function(b,i){
