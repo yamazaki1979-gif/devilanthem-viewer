@@ -16,8 +16,8 @@ jobs:
           mkdir site
           cp index.html model.meta.json scene_extra.json site/
           cd site
-          curl -fL --retry 3 "https://drive.usercontent.google.com/download?id=1e3VT_fL1DXgUHQFuW4cb-vwL8qnzjrQu&export=download&confirm=t" -o model-03fdf432.p0.wasm
-          curl -fL --retry 3 "https://drive.usercontent.google.com/download?id=1Zo8sOdzAB1CXN6pPPsyCJkYXDHFxfI-e&export=download&confirm=t" -o model-03fdf432.p1.wasm
+          curl -fL --retry 3 "https://drive.usercontent.google.com/download?id=1m8ansGXRjI7JRlKABZmmQlY7v4CO7-OE&export=download&confirm=t" -o model-5c8d1985.p0.wasm
+          curl -fL --retry 3 "https://drive.usercontent.google.com/download?id=1aF_VBrgpw0jSPdv8RmW-DYP467ti-xJC&export=download&confirm=t" -o model-5c8d1985.p1.wasm
           touch .nojekyll
           ls -la
       - uses: actions/configure-pages@v5
