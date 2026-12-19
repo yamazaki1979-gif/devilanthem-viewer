@@ -40,7 +40,7 @@ input[type=file]{display:none}
 
 <div id="app"></div>
 <div class="bar" id="top">
-  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v08(12/19)より変換｜YBJ Stage Viewer</small></span>
+  <span class="chip" id="brand">Devil ANTHEM 幕張メッセ <small>Blender v12(12/19)より変換｜YBJ Stage Viewer</small></span>
   <label class="chip" for="file">図面3Dを開く (glb/obj/stl)</label>
   <input type="file" id="file" accept=".glb,.gltf,.obj,.stl">
   <span class="chip" id="demoBtn" style="display:none">デモ会場に戻す</span>
@@ -500,7 +500,7 @@ window.addEventListener('drop',function(e){
   if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);
 });
 
-var blenderCams=null,barsTex=null,barsPeriod=10;
+var blenderCams=null,barsTex=null,barsPeriod=10,lanternTime={value:0},lanternPeriod=6,lanternFreeze=null;
 function applyBlenderScene(root,x){
   if(THREE.RectAreaLightUniformsLib){try{THREE.RectAreaLightUniformsLib.init();}catch(e){}}
   scene.children.slice().forEach(function(o){
@@ -566,6 +566,29 @@ function applyBlenderScene(root,x){
     bmat.name='YBJ_BARS_LIVE';
     root.traverse(function(o){if(o.isMesh&&o.material&&o.material.name===x.bars.material)o.material=bmat;});
   }
+  if(x.lantern&&x.lantern.materials){
+    var LN=x.lantern,lutImg=new Image(),lutTex=new THREE.Texture(lutImg);
+    lutTex.wrapS=THREE.RepeatWrapping;lutTex.wrapT=THREE.ClampToEdgeWrapping;
+    lutTex.minFilter=lutTex.magFilter=THREE.LinearFilter;lutTex.generateMipmaps=false;
+    lutImg.onload=function(){lutTex.needsUpdate=true;};lutImg.src=LN.lut;
+    lanternPeriod=LN.period||6;
+    var LVS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+    var LFS=['precision highp float;','varying vec2 vUv;','uniform sampler2D tArt;','uniform sampler2D tLut;','uniform float uTime;','uniform float uLeft;','uniform float uWidth;','uniform vec3 uLeg;','uniform vec2 uBrace;',
+      'void main(){','float a=texture2D(tArt,vUv).a;','if(a<0.004)discard;','float U=vUv.x;','float V=1.0-vUv.y;',
+      'float b=U*7200.0-uLeg.x;','float q=b/1800.0;','float dist=(q-floor(q+0.5))*1800.0;','float r=dist/uLeg.y;','float leg=1.0-exp(-0.5*r*r)*uLeg.z;',
+      'float rb=(abs(V*1200.0-600.0)-(900.0-abs(dist))*0.5)*0.8944/uBrace.x;','float jn=clamp(min(b,5400.0-b)/95.0,0.0,1.0);','float br=1.0-exp(-0.5*rb*rb)*jn*uBrace.y;',
+      'float t=fract((U-uLeft)/uWidth-uTime);','gl_FragColor=vec4(texture2D(tLut,vec2(t,clamp(br*leg,0.0,1.0))).rgb,a);','}'].join('\n');
+    root.traverse(function(o){
+      if(!o.isMesh||!o.material||!o.material.map)return;
+      var li=LN.materials[o.material.name];if(!li)return;
+      var sm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+        uniforms:{tArt:{value:o.material.map},tLut:{value:lutTex},uTime:lanternTime,uLeft:{value:li.art_left},uWidth:{value:li.art_width},
+          uLeg:{value:new THREE.Vector3(LN.leg_first_mm,LN.shadow_sigma_mm,LN.shadow_depth)},uBrace:{value:new THREE.Vector2(LN.brace_sigma_mm,LN.brace_depth)}},
+        vertexShader:LVS,fragmentShader:LFS});
+      sm.name='YBJ_LANTERN_LIVE';o.material=sm;
+      if(o.parent)o.parent.children.forEach(function(sb){if(sb!==o&&sb.isMesh&&sb.material&&sb.material.color&&!sb.material.userData.ybjDim){sb.material.color.multiplyScalar(LN.board_scale||1);sb.material.userData.ybjDim=1;}});
+    });
+  }
   blenderCams=x.cameras||null;
   var order=['CAM_28_Area_Walkthrough','04_Stage','CAM_02_Stand_Center','CAM_11_Interior_Hero','DA08_01_Center','CAM_32_Rear_Seating_Front','DA08_04_Stage'];
   var btns=document.querySelectorAll('.viewbtn');
@@ -613,9 +636,10 @@ var clock=new THREE.Clock();
       o.material.emissiveIntensity=0.75+0.25*Math.sin(t*1.3);
   });
   if(barsTex)barsTex.offset.x=(t/barsPeriod)%1;
+  lanternTime.value=(lanternFreeze!==null)?lanternFreeze:(t/lanternPeriod)%1;
   renderer.render(scene,camera);
 })();
-window.DBG={scene:scene,camera:camera,controls:controls,renderer:renderer,
+window.DBG={setLanternFreeze:function(v){lanternFreeze=v;},scene:scene,camera:camera,controls:controls,renderer:renderer,
   getLoaded:function(){return loaded;}};
 })();
 </script>
