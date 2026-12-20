@@ -35,7 +35,9 @@ input[type=file]{display:none}
   border-radius:8px;padding:10px 0;font-size:12.5px;text-align:center;cursor:pointer;user-select:none;
   -webkit-user-select:none;touch-action:none}
 .pbtn:active{background:#274a63;border-color:var(--accent)}
-@media (max-width:520px){ #hint{display:none} .chip{padding:8px 10px} #pad{width:132px} }
+@media (max-width:520px){ #hint{display:none} .chip{padding:8px 10px} #pad{width:132px}
+  #bottom{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch} #bottom::-webkit-scrollbar{display:none}
+  #bottom .chip,#bottom #meta{flex:0 0 auto;white-space:nowrap} }
 </style>
 
 <div id="app"></div>
@@ -46,6 +48,7 @@ input[type=file]{display:none}
   <span class="chip" id="demoBtn" style="display:none">デモ会場に戻す</span>
 </div>
 <div class="bar" id="bottom">
+  <span class="chip" id="fovmode" title="検証＝Blenderカメラの画角／人間＝長辺60°">視野：検証</span>
   <span class="chip viewbtn" data-v="foh">FOH</span>
   <span class="chip viewbtn" data-v="top">真上</span>
   <span class="chip viewbtn" data-v="kami">上手</span>
@@ -100,6 +103,16 @@ scene.background=new THREE.Color(0x101216);
 scene.fog=new THREE.Fog(0x101216,70,180);
 
 var camera=new THREE.PerspectiveCamera(50,1,0.05,500);
+var fovMode='verify',verifyHf=null,HUMAN_FOV=60;
+function applyFov(){
+  var a=camera.aspect||1,D=180/Math.PI;
+  if(fovMode==='human'){
+    camera.fov=(a>=1)?2*Math.atan(Math.tan(HUMAN_FOV/2/D)/a)*D:HUMAN_FOV;
+  }else if(verifyHf){
+    camera.fov=2*Math.atan(Math.tan(verifyHf/2)/a)*D;
+  }else{camera.fov=50;}
+  camera.updateProjectionMatrix();
+}
 
 var controls=(function(el){
   var tgt=new THREE.Vector3(0,2,0);
@@ -343,6 +356,12 @@ Array.prototype.forEach.call(document.querySelectorAll('.viewbtn'),function(b){
 });
 views.foh();
 
+document.getElementById('fovmode').addEventListener('click',function(){
+  fovMode=(fovMode==='human')?'verify':'human';
+  this.classList.toggle('on',fovMode==='human');
+  this.textContent=(fovMode==='human')?'視野：人間60°':'視野：検証';
+  applyFov();
+});
 document.getElementById('wire').addEventListener('click',function(){
   wireOn=!wireOn;this.classList.toggle('on',wireOn);
   current.traverse(function(o){if(o.isMesh&&o.material&&'wireframe' in o.material)o.material.wireframe=wireOn;});
@@ -602,9 +621,7 @@ function applyBlenderScene(root,x){
       var p=cv(c.loc),f=cv(c.fwd);
       camera.position.copy(p);
       controls.target.copy(p.clone().add(f.multiplyScalar(12)));
-      var hf=2*Math.atan((c.sensor/2)/c.lens);
-      camera.fov=2*Math.atan(Math.tan(hf/2)/camera.aspect)*180/Math.PI;
-      camera.updateProjectionMatrix();
+      verifyHf=2*Math.atan((c.sensor/2)/c.lens);applyFov();
       controls.update();
     };
   });
@@ -613,9 +630,7 @@ function applyBlenderScene(root,x){
     var c=blenderCams[ac],p=cv(c.loc),f=cv(c.fwd);
     camera.position.copy(p);
     controls.target.copy(p.clone().add(f.multiplyScalar(12)));
-    var hf0=2*Math.atan((c.sensor/2)/c.lens);
-    camera.fov=2*Math.atan(Math.tan(hf0/2)/camera.aspect)*180/Math.PI;
-    camera.updateProjectionMatrix();
+    verifyHf=2*Math.atan((c.sensor/2)/c.lens);applyFov();
     controls.update();
   }
   setMeta((document.getElementById('meta').textContent||'')+' · Blender照明適用');
@@ -624,7 +639,7 @@ function applyBlenderScene(root,x){
 function resize(){
   var w=app.clientWidth,h=app.clientHeight;
   renderer.setSize(w,h,true);
-  camera.aspect=w/h;camera.updateProjectionMatrix();
+  camera.aspect=w/h;applyFov();
 }
 window.addEventListener('resize',resize);resize();
 var clock=new THREE.Clock();
